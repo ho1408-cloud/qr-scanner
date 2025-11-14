@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>QR Scanner</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://unpkg.com/html5-qrcode/minified/html5-qrcode.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #000;
+            color: white;
+            text-align: center;
+        }
+        #reader {
+            width: 100%;
+            max-width: 500px;
+            margin: 20px auto;
+        }
+        #result {
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 10px;
+            font-size: 18px;
+            min-height: 60px;
+        }
+        .success { background: #4CAF50; color: white; }
+        .error { background: #f44336; color: white; }
+        .scanning { background: #FF9800; color: white; }
+        button {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 10px;
+            margin: 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>Event Registration</h1>
+    <p>Point camera at QR code</p>
+    
+    <div id="reader"></div>
+    <div id="result">Ready to scan</div>
+    
+    <button onclick="startScanner()">Start Scanner</button>
+    <button onclick="stopScanner()">Stop Scanner</button>
+
+    <script>
+        let html5QrcodeScanner;
+        let isScanning = false;
+
+        function showResult(message, type = '') {
+            const result = document.getElementById('result');
+            result.textContent = message;
+            result.className = type;
+        }
+
+        function startScanner() {
+            if (isScanning) return;
+            
+            showResult("Starting camera...", "scanning");
+
+            html5QrcodeScanner = new Html5QrcodeScanner(
+                "reader",
+                { 
+                    fps: 10, 
+                    qrbox: { width: 250, height: 250 },
+                    supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_QR_CODE]
+                },
+                false
+            );
+
+            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+            isScanning = true;
+            showResult("Camera active - Scanning...", "scanning");
+        }
+
+        function stopScanner() {
+            if (!isScanning) return;
+            
+            html5QrcodeScanner.clear().then(() => {
+                isScanning = false;
+                showResult("Scanner stopped", "error");
+            }).catch(err => {
+                console.error("Stop error:", err);
+            });
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            console.log("Scanned:", decodedText);
+            showResult("✓ Detected: " + decodedText, "success");
+            
+            // Stop scanner temporarily
+            stopScanner();
+            
+            // Send to Google Sheets
+            sendToGoogleSheets(decodedText);
+        }
+
+        function onScanFailure(error) {
+            // Normal - called frequently for failed scans
+        }
+
+        function sendToGoogleSheets(registrationId) {
+            showResult("Saving to database...", "scanning");
+            
+            // Replace with YOUR Google Apps Script URL
+            const scriptUrl = 'https://script.google.com/macros/s/ABC123/exec';
+            
+            // Create a simple form submission
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = scriptUrl;
+            form.target = '_blank'; // Open in new tab to avoid CORS
+            
+            const input = document.createElement('input');
+            input.name = 'registrationId';
+            input.value = registrationId;
+            form.appendChild(input);
+            
+            document.body.appendChild(form);
+            form.submit();
+            
+            // Restart scanner after 3 seconds
+            setTimeout(() => {
+                showResult("Ready for next scan", "scanning");
+                startScanner();
+            }, 3000);
+        }
+
+        // Auto-start when page loads
+        window.addEventListener('load', () => {
+            setTimeout(startScanner, 1000);
+        });
+    </script>
+</body>
+</html>
